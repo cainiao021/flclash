@@ -227,10 +227,10 @@ class ClashProvidersAction extends _$ClashProvidersAction {
           .applyProfileDebounce(silence: true);
       return;
     }
-    await _applyIf(
-      (profileId) async => (await database.proxyGroupsDao.query(profileId).get())
-          .any((group) => group.proxies?.any(names.contains) ?? false),
-    );
+    await _applyIf((profileId) async {
+      final groups = await database.proxyGroupsDao.query(profileId).get();
+      return groups.any((group) => group.proxies?.any(names.contains) ?? false);
+    });
   }
 
   Future<void> _applyIf(
