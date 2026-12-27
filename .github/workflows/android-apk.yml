@@ -1,10 +1,18 @@
 name: Android APK (Custom)
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '可选：手动触发并发布 Release 的标签名（如 v0.9.7-et1，留空仅上传 Artifact）'
+        required: false
+        default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   FLUTTER_VERSION: '3.50.3'
@@ -50,6 +58,9 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
+      - name: Analyze Dart code
+        run: flutter analyze
+
       - name: Fetch CA certificates
         shell: bash
         run: |
@@ -58,9 +69,16 @@ jobs:
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
       - name: Build Android arm64 APK
+        shell: bash
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        run: dart tool/package.dart android --arch arm64 -v
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            dart tool/package.dart android --arch arm64 --tag "$RELEASE_TAG" -v
+          else
+            dart tool/package.dart android --arch arm64 -v
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -68,3 +86,13 @@ jobs:
           name: FlClash-android-arm64
           path: ./dist/*.apk
           overwrite: true
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          files: ./dist/*.apk
+          generate_release_notes: true
+          make_latest: true
