@@ -1034,7 +1034,20 @@ enum ProxyField {
   smuxStatistic.extra(['smux', 'statistic'], ProxyFieldKind.toggle),
   smuxBrutal.extra(['smux', 'brutal-opts', 'enabled'], ProxyFieldKind.toggle),
   smuxBrutalUp(['smux', 'brutal-opts', 'up']),
-  smuxBrutalDown(['smux', 'brutal-opts', 'down']);
+  smuxBrutalDown(['smux', 'brutal-opts', 'down']),
+  easyTierNoListener.extra(['no-listener'], ProxyFieldKind.toggle),
+  easyTierListeners.extra(['listeners'], ProxyFieldKind.list),
+  easyTierProxyNetworks.extra(['proxy-networks'], ProxyFieldKind.list),
+  easyTierPrivateMode.extra(['private-mode'], ProxyFieldKind.toggle),
+  easyTierEnableEncryption.extra(['enable-encryption'], ProxyFieldKind.toggle),
+  easyTierEncryptionAlgorithm.extra(
+    ['encryption-algorithm'],
+    ProxyFieldKind.choice,
+  ),
+  easyTierLatencyFirst.extra(['latency-first'], ProxyFieldKind.toggle),
+  easyTierDisableP2p.extra(['disable-p2p'], ProxyFieldKind.toggle),
+  easyTierEnableKcpProxy.extra(['enable-kcp-proxy'], ProxyFieldKind.toggle),
+  easyTierAcceptDns.extra(['accept-dns'], ProxyFieldKind.toggle);
 
   final List<String> path;
   final ProxyFieldKind kind;

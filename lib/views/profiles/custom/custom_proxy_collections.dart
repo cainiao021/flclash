@@ -16,6 +16,7 @@ class ProxyListFieldRow extends StatelessWidget {
   final int itemMaxLength;
   final String? emptyText;
   final Widget? leading;
+  final String Function(String)? normalize;
 
   const ProxyListFieldRow({
     super.key,
@@ -25,6 +26,7 @@ class ProxyListFieldRow extends StatelessWidget {
     required this.itemMaxLength,
     this.emptyText,
     this.leading,
+    this.normalize,
   });
 
   @override
@@ -43,6 +45,7 @@ class ProxyListFieldRow extends StatelessWidget {
             title: title,
             path: path,
             itemMaxLength: itemMaxLength,
+            normalize: normalize,
           ),
         ),
       ),
@@ -89,22 +92,31 @@ class ProxyValuesView extends ConsumerWidget {
   final String title;
   final List<String> path;
   final int itemMaxLength;
+  final String Function(String)? normalize;
 
   const ProxyValuesView({
     super.key,
     required this.title,
     required this.path,
     required this.itemMaxLength,
+    this.normalize,
   });
 
   List<String> _valuesOf(WidgetRef ref) =>
       ref.read(customProxyProvider).stringsOf(path);
 
   void _save(WidgetRef ref, List<String> values) {
+    final normalized = normalize == null
+        ? values
+        : [for (final item in values) normalize!(item)]
+            .where((item) => item.isNotEmpty)
+            .toSet()
+            .toList();
     ref
         .read(customProxyProvider.notifier)
         .update(
-          (state) => state.withValueAt(path, values.isEmpty ? null : values),
+          (state) =>
+              state.withValueAt(path, normalized.isEmpty ? null : normalized),
         );
   }
 

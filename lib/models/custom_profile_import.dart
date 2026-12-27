@@ -346,6 +346,17 @@ Object? _comparable(Map<String, dynamic> definition) =>
 
 List<Object?>? _identityOf(Map<String, dynamic> definition) {
   final proxy = CustomProxy(id: 0, definition: definition);
+  if (proxy.type == 'easytier') {
+    final networkName = definition['network-name']?.toString().trim();
+    final networkSecret = definition['network-secret']?.toString().trim();
+    if (networkName == null ||
+        networkName.isEmpty ||
+        networkSecret == null ||
+        networkSecret.isEmpty) {
+      return null;
+    }
+    return [proxy.name, proxy.type, networkName, networkSecret];
+  }
   final server = proxy.server;
   final account = [
     for (final key in proxy.accountKeys) proxy.valueOf(key)?.toString(),

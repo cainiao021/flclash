@@ -5,6 +5,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/custom_profile_issues.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
+import 'package:fl_clash/models/easytier_import.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -1361,6 +1362,128 @@ void main() {
       }),
       {'network-name'},
     );
+  });
+
+  test('switching between vless and easytier cleans leftover keys and sets dhcp', () {
+    const vless = CustomProxy(
+      id: 0,
+      definition: {
+        'name': 'Mesh',
+        'type': 'vless',
+        'server': 'example.com',
+        'port': 443,
+        'uuid': '00000000-0000-0000-0000-000000000000',
+      },
+    );
+
+    final easyTier = vless.withType('easytier');
+    expect(easyTier.definition, {
+      'name': 'Mesh',
+      'type': 'easytier',
+      'dhcp': true,
+      'udp': true,
+      'peers': ['tcp://public.easytier.cn:11010'],
+    });
+    expect(easyTier.options, containsAll([
+      ProxyField.easyTierNoListener,
+      ProxyField.easyTierListeners,
+      ProxyField.easyTierProxyNetworks,
+      ProxyField.easyTierPrivateMode,
+      ProxyField.easyTierEnableEncryption,
+      ProxyField.easyTierEncryptionAlgorithm,
+      ProxyField.easyTierLatencyFirst,
+      ProxyField.easyTierDisableP2p,
+      ProxyField.easyTierEnableKcpProxy,
+      ProxyField.easyTierAcceptDns,
+      ProxyField.mtu,
+    ]));
+
+    final backToVless = easyTier
+        .withValue('network-name', 'home')
+        .withValue('network-secret', 'sec')
+        .withValue('peers', ['tcp://peer.example.com:11010'])
+        .withValue('ipv4', '10.126.126.2')
+        .withValue('hostname', 'phone')
+        .withValue('exit-nodes', ['10.126.126.1'])
+        .withField(ProxyField.easyTierNoListener, true)
+        .withType('vless');
+    expect(backToVless.definition, {'name': 'Mesh', 'type': 'vless'});
+  });
+
+  test('easytier address falls back from network-name to first peer', () {
+    expect(
+      const CustomProxy(
+        id: 0,
+        definition: {
+          'type': 'easytier',
+          'network-name': 'home',
+          'peers': ['tcp://peer.example.com:11010'],
+        },
+      ).address,
+      'home',
+    );
+    expect(
+      const CustomProxy(
+        id: 0,
+        definition: {
+          'type': 'easytier',
+          'peers': ['tcp://peer.example.com:11010'],
+        },
+      ).address,
+      'tcp://peer.example.com:11010',
+    );
+    expect(
+      const CustomProxy(id: 0, definition: {'type': 'easytier'}).address,
+      isNull,
+    );
+  });
+
+  test('parseEasyTierInput parses CLI commands and TOML configs', () {
+    final fromCli = parseEasyTierInput(
+      'easytier-core -d --network-name home --network-secret sec '
+      '-p public.easytier.cn:11010 --hostname phone --no-listener '
+      '--enable-kcp-proxy -n 192.168.1.0/24',
+      fallbackName: 'HomeMesh',
+    );
+    expect(fromCli, {
+      'name': 'HomeMesh',
+      'type': 'easytier',
+      'udp': true,
+      'dhcp': true,
+      'network-name': 'home',
+      'network-secret': 'sec',
+      'peers': ['tcp://public.easytier.cn:11010'],
+      'hostname': 'phone',
+      'no-listener': true,
+      'enable-kcp-proxy': true,
+      'proxy-networks': ['192.168.1.0/24'],
+    });
+
+    final fromToml = parseEasyTierInput('''
+ipv4 = "10.126.126.2"
+hostname = "tablet"
+
+[network_identity]
+network_name = "home"
+network_secret = "sec"
+
+[[peer]]
+uri = "1.2.3.4:11010"
+
+[flags]
+private_mode = true
+''', fallbackName: 'Tablet');
+    expect(fromToml, {
+      'name': 'Tablet',
+      'type': 'easytier',
+      'udp': true,
+      'ipv4': '10.126.126.2',
+      'hostname': 'tablet',
+      'network-name': 'home',
+      'network-secret': 'sec',
+      'peers': ['tcp://1.2.3.4:11010'],
+      'private-mode': true,
+    });
   });
 
   test('a nested field adds and drops the maps that hold it, in any case the '

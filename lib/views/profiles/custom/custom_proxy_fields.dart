@@ -103,6 +103,16 @@ const _protocolTerms = {
   ProxyField.tlsAuth: 'TLS Auth',
   ProxyField.tlsCrypt: 'TLS Crypt',
   ProxyField.tlsCryptV2: 'TLS Crypt v2',
+  ProxyField.easyTierNoListener: 'No Listener',
+  ProxyField.easyTierListeners: 'Listeners',
+  ProxyField.easyTierProxyNetworks: 'Proxy Networks',
+  ProxyField.easyTierPrivateMode: 'Private Mode',
+  ProxyField.easyTierEnableEncryption: 'Enable Encryption',
+  ProxyField.easyTierEncryptionAlgorithm: 'Encryption Algorithm',
+  ProxyField.easyTierLatencyFirst: 'Latency First',
+  ProxyField.easyTierDisableP2p: 'Disable P2P',
+  ProxyField.easyTierEnableKcpProxy: 'Enable KCP Proxy',
+  ProxyField.easyTierAcceptDns: 'Accept DNS',
 };
 
 extension CustomProxyFieldPresentation on ProxyField {
@@ -358,7 +368,10 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.amneziaWg ||
     ProxyField.masqueUri ||
     ProxyField.realmServerUrl => TextInputLimits.url,
-    ProxyField.ip || ProxyField.ipv6 => TextInputLimits.cidr,
+    ProxyField.ip ||
+    ProxyField.ipv6 ||
+    ProxyField.easyTierProxyNetworks => TextInputLimits.cidr,
+    ProxyField.easyTierListeners => TextInputLimits.uri,
     ProxyField.dns => TextInputLimits.dnsServer,
     ProxyField.wsPath ||
     ProxyField.httpPath ||

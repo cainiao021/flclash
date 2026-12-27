@@ -490,6 +490,14 @@ extension CustomProxyExt on CustomProxy {
   };
 
   String? get address {
+    if (type == 'easytier') {
+      final networkName = definition['network-name']?.toString().trim();
+      if (networkName != null && networkName.isNotEmpty) {
+        return networkName;
+      }
+      final peers = stringsOf(const ['peers']);
+      return peers.isEmpty ? null : peers.first;
+    }
     final server = this.server;
     if (server == null || server.isEmpty) {
       return null;
@@ -498,7 +506,12 @@ extension CustomProxyExt on CustomProxy {
     return port == null ? server : '$server:$port';
   }
 
-  List<String> get searchFields => [name, type, ?server];
+  List<String> get searchFields => [
+    name,
+    type,
+    ?server,
+    if (type == 'easytier') ?definition['network-name']?.toString(),
+  ];
 
   Set<String> get requiredKeys => switch (type) {
     'ss' => const {'server', 'port', 'password', 'cipher'},
@@ -672,6 +685,16 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.gostForward || ProxyField.gostMux => type == 'gost-relay',
     ProxyField.targetRematchName ||
     ProxyField.targetSubRule => type == 'rematch',
+    ProxyField.easyTierNoListener ||
+    ProxyField.easyTierListeners ||
+    ProxyField.easyTierProxyNetworks ||
+    ProxyField.easyTierPrivateMode ||
+    ProxyField.easyTierEnableEncryption ||
+    ProxyField.easyTierEncryptionAlgorithm ||
+    ProxyField.easyTierLatencyFirst ||
+    ProxyField.easyTierDisableP2p ||
+    ProxyField.easyTierEnableKcpProxy ||
+    ProxyField.easyTierAcceptDns => type == 'easytier',
     _ => null,
   };
 
@@ -923,11 +946,16 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.ip || ProxyField.ipv6 => type == 'wireguard' || type == 'masque',
     ProxyField.dns ||
     ProxyField.remoteDnsResolve ||
-    ProxyField.mtu ||
     ProxyField.ipStackCongestion => const {
       'wireguard',
       'masque',
       'openvpn',
+    }.contains(type),
+    ProxyField.mtu => const {
+      'wireguard',
+      'masque',
+      'openvpn',
+      'easytier',
     }.contains(type),
     ProxyField.persistentKeepalive ||
     ProxyField.refreshServerIpInterval ||
@@ -1117,6 +1145,15 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.ipVersion => [
       for (final version in IpVersion.values) version.value,
     ],
+    ProxyField.easyTierEncryptionAlgorithm => const [
+      'aes-gcm',
+      'aes-256-gcm',
+      'chacha20',
+      'xor',
+      'openssl-aes-gcm',
+      'openssl-aes-256-gcm',
+      'openssl-chacha20',
+    ],
     _ => const [],
   };
 
@@ -1160,11 +1197,50 @@ extension CustomProxyExt on CustomProxy {
 
   /// Keeps the values the new type reads alike and fills the ones nearly
   /// every server of it takes.
+  static const _easyTierKeys = {
+    'network-name',
+    'network-secret',
+    'peers',
+    'ipv4',
+    'dhcp',
+    'hostname',
+    'exit-nodes',
+    'listeners',
+    'no-listener',
+    'mapped-listeners',
+    'proxy-networks',
+    'instance-name',
+    'state-dir',
+    'accept-dns',
+    'enable-exit-node',
+    'enable-encryption',
+    'encryption-algorithm',
+    'private-mode',
+    'latency-first',
+    'disable-p2p',
+    'enable-kcp-proxy',
+    'disable-kcp-input',
+    'enable-quic-proxy',
+    'disable-quic-input',
+    'tld-dns-zone',
+    'secure-mode',
+    'local-private-key',
+    'local-public-key',
+  };
+
   CustomProxy withType(String type) {
     if (type == this.type) {
       return this;
     }
+    final previousType = this.type;
     var next = withValue('type', type);
+    if (type == 'easytier') {
+      next = next.withValue('server', null).withValue('port', null);
+    } else if (previousType == 'easytier') {
+      for (final key in _easyTierKeys) {
+        next = next.withValue(key, null);
+      }
+    }
     final readers = [
       {...fields, ...options},
       {...next.fields, ...next.options},
@@ -1191,6 +1267,19 @@ extension CustomProxyExt on CustomProxy {
     for (final MapEntry(:key, :value) in defaults.entries) {
       if (next.valueOf(key) == null) {
         next = next.withField(key, value);
+      }
+    }
+    if (type == 'easytier') {
+      final ipv4 = next.definition['ipv4']?.toString().trim() ?? '';
+      if (ipv4.isEmpty && !next.definition.containsKey('dhcp')) {
+        next = next.withValue('dhcp', true);
+      }
+      if (!next.definition.containsKey('udp')) {
+        next = next.withValue('udp', true);
+      }
+      if (next.stringsOf(const ['peers']).isEmpty &&
+          next.stringsOf(const ['listeners']).isEmpty) {
+        next = next.withValue('peers', const ['tcp://public.easytier.cn:11010']);
       }
     }
     return next;

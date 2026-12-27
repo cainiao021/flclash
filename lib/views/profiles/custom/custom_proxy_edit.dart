@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
+import 'package:fl_clash/models/easytier_import.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -153,12 +154,35 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
 
   Future<void> _handleQuickEdit() async {
     final appLocalizations = context.appLocalizations;
+    final current = ref.read(customProxyProvider);
+    if (current.type == 'easytier') {
+      final definition = await dialogs.showCommonDialog<Map<String, dynamic>>(
+        child: ShareLinkDialog(
+          initialLink: '',
+          hintText:
+              'easytier-core -d --network-name home --network-secret sec -p $defaultEasyTierPublicPeer',
+          read: (text) async {
+            final parsed = parseEasyTierInput(
+              text,
+              fallbackName: current.name,
+            );
+            if (parsed == null) {
+              throw MessageException(appLocalizations.shareLinksInvalid);
+            }
+            return parsed;
+          },
+        ),
+      );
+      if (definition == null || !mounted) {
+        return;
+      }
+      _fillFromLink(definition);
+      return;
+    }
     final core = ref.read(coreHandlerProvider);
     var link = '';
     try {
-      link = (await core.encodeShareLinks([
-        ref.read(customProxyProvider).definition,
-      ])).single;
+      link = (await core.encodeShareLinks([current.definition])).single;
     } catch (_) {}
     if (!mounted) {
       return;
@@ -581,14 +605,43 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
           path: const ['peers'],
           itemMaxLength: TextInputLimits.uri,
           emptyText: _requiredHint(proxy, 'peers'),
+          normalize: normalizeEasyTierPeer,
         ),
-        _buildTextItem(
-          title: appLocalizations.virtualIpv4,
-          key: 'ipv4',
-          value: definition['ipv4']?.toString(),
-          maxLength: TextInputLimits.cidr,
-          hintText: 'DHCP',
+        ProxySwitchFieldRow(
+          title: 'DHCP',
+          value: definition['dhcp'] == true,
+          onChanged: (value) {
+            ref.read(customProxyProvider.notifier).update((state) {
+              var next = state.withValue('dhcp', value ? true : null);
+              if (value) {
+                next = next.withValue('ipv4', null);
+              }
+              return next;
+            });
+            if (value) {
+              setState(() {
+                _revision++;
+              });
+            }
+          },
         ),
+        if (definition['dhcp'] != true)
+          _buildTextItem(
+            title: appLocalizations.virtualIpv4,
+            key: 'ipv4',
+            value: definition['ipv4']?.toString(),
+            maxLength: TextInputLimits.cidr,
+            hintText: '10.126.126.2',
+            onChanged: (value) {
+              final text = value?.toString().trim() ?? '';
+              ref.read(customProxyProvider.notifier).update((state) {
+                if (text.isEmpty) {
+                  return state.withValue('ipv4', null);
+                }
+                return state.withValue('ipv4', text).withValue('dhcp', null);
+              });
+            },
+          ),
         _buildTextItem(
           title: appLocalizations.hostname,
           key: 'hostname',
@@ -599,7 +652,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
           proxy: proxy,
           title: appLocalizations.exitNodes,
           path: const ['exit-nodes'],
-          itemMaxLength: TextInputLimits.cidr,
+          itemMaxLength: TextInputLimits.domain,
         ),
       ],
     );
@@ -732,13 +785,14 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
               SliverList.list(
                 children: [
                   if (easyTier) _buildEasyTierSection(proxy),
-                  generateSection(
-                    title: appLocalizations.authentication,
-                    items: [
-                      for (final field in fields)
-                        if (field.isCredential) _buildField(proxy, field),
-                    ],
-                  ),
+                  if (fields.any((field) => field.isCredential))
+                    generateSection(
+                      title: appLocalizations.authentication,
+                      items: [
+                        for (final field in fields)
+                          if (field.isCredential) _buildField(proxy, field),
+                      ],
+                    ),
                   _buildOptions(proxy),
                   generateSection(
                     title: appLocalizations.action,

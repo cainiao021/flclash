@@ -43,12 +43,14 @@ Future<Map<int, List<Map<String, dynamic>>>> decodeCustomProxyShareLinks(
 /// left as it came, which would only drop what the link cannot carry.
 class ShareLinkDialog extends StatefulWidget {
   final String initialLink;
+  final String hintText;
   final Future<Map<String, dynamic>> Function(String link) read;
 
   const ShareLinkDialog({
     super.key,
     required this.initialLink,
     required this.read,
+    this.hintText = 'vless://…',
   });
 
   @override
@@ -126,7 +128,7 @@ class _ShareLinkDialogState extends State<ShareLinkDialog> {
         autocorrect: false,
         enableIMEPersonalizedLearning: false,
         decoration: InputDecoration(
-          hintText: 'vless://…',
+          hintText: widget.hintText,
           errorText: _error,
           errorMaxLines: 3,
         ),
